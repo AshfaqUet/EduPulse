@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  school_web:
+    build: .
+    container_name: school_web
+    image: school_image
+    command: [ "./start.sh", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    volumes:
+      - .:/EduPulse
+    ports:
+      - "8000:8000"
+    depends_on:
+      - school_redis
+      - school_db
+    env_file:
+      - .env
+
+  school_worker:
+    image: school_image
+    container_name: school_worker
+    command: ["celery", "-A", "app.celery_worker", "worker", "--loglevel=info"]
+    volumes:
+      - .:/EduPulse
+    depends_on:
+      - school_redis
+      - school_web
+      - school_db
+    env_file:
+      - .env
+
+  school_redis:
+    image: redis:7
+    container_name: school_redis
+    ports:
+      - "6379:6379"
+
+  school_db:
+    image: postgres:15
+    container_name: school_db
+    restart: always
+    environment:
+      POSTGRES_USER: school_user
+      POSTGRES_PASSWORD: school_pass
+      POSTGRES_DB: school_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
